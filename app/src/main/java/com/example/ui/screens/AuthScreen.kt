@@ -62,6 +62,8 @@ import com.example.ui.components.PremiumActionButton
 import com.example.ui.components.staggeredEntrance
 import com.example.ui.theme.LocalStadiumColors
 import com.example.ui.theme.StadiumDisplayFont
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 
 @Composable
 fun AuthScreen(
@@ -76,6 +78,11 @@ fun AuthScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
+        if (runCatching { Firebase.auth.currentUser }.getOrNull() != null) {
+            isCheckingAuto = false
+            onAuthSuccess()
+            return@LaunchedEffect
+        }
         attemptAutoSignIn(
             context = context,
             credentialManager = credentialManager,

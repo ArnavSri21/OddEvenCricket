@@ -11,11 +11,11 @@ on:
       build_type:
         description: 'Build variant to assemble'
         required: true
-        default: 'debug'
+        default: 'release'
         type: choice
         options:
-          - debug
           - release
+          - debug
       require_full_firebase:
         description: 'Fail the build if google-services.json is missing'
         required: false
@@ -145,7 +145,7 @@ jobs:
           fi
 
       - name: Prepare debug keystore
-        if: ${{ inputs.build_type != 'release' }}
+        if: ${{ inputs.build_type == 'debug' }}
         shell: bash
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
@@ -157,7 +157,7 @@ jobs:
             tr -d '\r\n ' < debug.keystore.base64 | base64 --decode > debug.keystore || rm -f debug.keystore
           fi
           if [ ! -s debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
-            echo "::warning::Project debug.keystore.base64 / DEBUG_KEYSTORE_BASE64 not found. Generating fallback debug.keystore (note: Google Sign-In requires the original project keystore SHA-1)."
+            echo "::warning::Project debug.keystore.base64 / DEBUG_KEYSTORE_BASE64 not found. Generating fallback debug.keystore (Google Sign-In requires the original project keystore SHA-1)."
             rm -f debug.keystore
             keytool -genkeypair -v \
               -keystore debug.keystore \
@@ -173,7 +173,7 @@ jobs:
           fi
 
       - name: Build Debug APK
-        if: ${{ inputs.build_type != 'release' }}
+        if: ${{ inputs.build_type == 'debug' }}
         run: |
           gradle :app:assembleDebug \
             --no-daemon \
@@ -183,7 +183,7 @@ jobs:
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
 
       - name: Upload Debug APK
-        if: ${{ inputs.build_type != 'release' }}
+        if: ${{ inputs.build_type == 'debug' }}
         uses: actions/upload-artifact@v4
         with:
           name: odd-even-cricket-${{ steps.firebase_cfg.outputs.mode }}-debug-apk
@@ -192,7 +192,7 @@ jobs:
           retention-days: 30
 
       - name: Prepare release keystore
-        if: ${{ inputs.build_type == 'release' }}
+        if: ${{ inputs.build_type != 'debug' }}
         shell: bash
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -209,6 +209,8 @@ jobs:
             echo "KEYSTORE_PATH=${GITHUB_WORKSPACE}/my-upload-key.jks" >> "$GITHUB_ENV"
             echo "RELEASE_STORE_PASSWORD=${STORE_PASSWORD}" >> "$GITHUB_ENV"
             echo "RELEASE_KEY_PASSWORD=${KEY_PASSWORD}" >> "$GITHUB_ENV"
+            ACTIVE_ALIAS="upload"
+            ACTIVE_PASS="$STORE_PASSWORD"
             echo "Using custom upload keystore from RELEASE_KEYSTORE_BASE64."
           else
             # Reuse the project's Firebase-registered signing key under alias 'upload'
@@ -236,7 +238,7 @@ jobs:
               rm -f /tmp/project-debug.keystore
               echo "Derived release keystore from project keystore (matches Firebase OAuth SHA-1)."
             else
-              echo "::warning::No release or project keystore found; generating temporary upload keystore (Google Sign-In will require registering its SHA-1 in Firebase)."
+              echo "::warning::No release or project keystore found; generating temporary upload keystore (Google Sign-In will fail until DEBUG_KEYSTORE_BASE64 is added or this SHA-1 is registered in Firebase)."
               keytool -genkeypair -v \
                 -keystore my-upload-key.jks \
                 -storetype PKCS12 \
@@ -252,10 +254,24 @@ jobs:
             echo "KEYSTORE_PATH=${GITHUB_WORKSPACE}/my-upload-key.jks" >> "$GITHUB_ENV"
             echo "RELEASE_STORE_PASSWORD=android" >> "$GITHUB_ENV"
             echo "RELEASE_KEY_PASSWORD=android" >> "$GITHUB_ENV"
+            ACTIVE_ALIAS="upload"
+            ACTIVE_PASS="android"
+          fi
+
+          SIGN_SHA1=$(keytool -list -v -keystore my-upload-key.jks -storepass "$ACTIVE_PASS" -alias "$ACTIVE_ALIAS" | grep -m1 "SHA1:" | sed 's/.*SHA1:[[:space:]]*//' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          echo "Signing SHA-1: $SIGN_SHA1"
+          if [ -s app/google-services.json ]; then
+            if grep -qi "$SIGN_SHA1" app/google-services.json; then
+              echo "Signing SHA-1 matches Firebase OAuth certificate_hash in app/google-services.json."
+              echo "- Signing key: **Matches Firebase OAuth SHA-1** (Google Sign-In ready)" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Signing SHA-1 ($SIGN_SHA1) does NOT match certificate_hash in app/google-services.json! Add DEBUG_KEYSTORE_BASE64 from debug.keystore.base64 so Google Sign-In succeeds."
+              echo "- Signing key: **WARNING — SHA-1 mismatch** (\`$SIGN_SHA1\`). Add the \`DEBUG_KEYSTORE_BASE64\` secret from \`debug.keystore.base64\` so Google Sign-In succeeds." >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
 
       - name: Build Release APK
-        if: ${{ inputs.build_type == 'release' }}
+        if: ${{ inputs.build_type != 'debug' }}
         env:
           STORE_PASSWORD: ${{ env.RELEASE_STORE_PASSWORD }}
           KEY_PASSWORD: ${{ env.RELEASE_KEY_PASSWORD }}
@@ -268,7 +284,7 @@ jobs:
             -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
 
       - name: Upload Release APK
-        if: ${{ inputs.build_type == 'release' }}
+        if: ${{ inputs.build_type != 'debug' }}
         uses: actions/upload-artifact@v4
         with:
           name: odd-even-cricket-${{ steps.firebase_cfg.outputs.mode }}-release-apk

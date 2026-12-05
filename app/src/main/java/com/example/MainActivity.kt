@@ -44,7 +44,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -58,7 +61,6 @@ import com.example.game.GameScreen
 import com.example.online.OnlineCricketRepository
 import com.example.online.OnlineCricketViewModel
 import com.example.online.OnlineUiState
-import com.example.online.authStateFlow
 import com.example.online.signOutUser
 import com.example.ui.components.LiquidGlassTabItem
 import com.example.ui.components.LiquidGlassTaskbar
@@ -80,6 +82,7 @@ import com.example.ui.theme.LocalStadiumColors
 import com.example.ui.theme.OddEvenCricketTheme
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
@@ -130,24 +133,51 @@ fun AppNavigationRoot() {
     }
 
     val auth = remember { Firebase.auth }
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+    var currentUser by remember { mutableStateOf(auth.currentUser) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Keep Firebase AuthStateListener alive across Google Sign-In Activity transitions
+    // and resync on ON_RESUME so sign-in completion always advances immediately.
+    DisposableEffect(auth, lifecycleOwner) {
+        val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUser = firebaseAuth.currentUser
+        }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val latest = auth.currentUser
+                if (latest?.uid != currentUser?.uid) {
+                    currentUser = latest
+                }
+            }
+        }
+        auth.addAuthStateListener(authListener)
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        onDispose {
+            auth.removeAuthStateListener(authListener)
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+        }
+    }
 
     AnimatedContent(
-        targetState = currentUser?.uid,
+        targetState = currentUser,
+        contentKey = { it?.uid },
         transitionSpec = {
             (fadeIn(tween(220, easing = StadiumMotion.CrispOut)) +
                 scaleIn(initialScale = 0.97f, animationSpec = tween(220, easing = StadiumMotion.CrispOut))) togetherWith
                 (fadeOut(tween(140)) + scaleOut(targetScale = 1.02f, animationSpec = tween(140)))
         },
         label = "auth_root_transition",
-    ) { uid ->
-        val user = currentUser
-        if (uid == null || user == null) {
-            AuthScreen(onAuthSuccess = {})
+    ) { user ->
+        if (user == null) {
+            AuthScreen(
+                onAuthSuccess = {
+                    currentUser = auth.currentUser
+                },
+            )
         } else {
-            key(uid) {
+            key(user.uid) {
                 AuthenticatedCricketApp(
-                    currentUserId = uid,
+                    currentUserId = user.uid,
                     initialDisplayName = user.displayName,
                 )
             }
