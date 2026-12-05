@@ -3,12 +3,15 @@ package com.example.online
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -20,6 +23,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.awaitClose
@@ -29,6 +33,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.security.MessageDigest
 
 private const val AUTH_TAG = "Auth"
 
@@ -57,6 +62,31 @@ private fun resolveWebClientId(context: Context): String? {
     }
     return null
 }
+
+/**
+ * Returns the colon-separated SHA-1 fingerprint of this APK's signing certificate for diagnostics.
+ */
+@Suppress("DEPRECATION")
+fun getInstalledSigningSha1(context: Context): String? = runCatching {
+    val pm = context.packageManager
+    val sigBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        val signingInfo = info.signingInfo ?: return null
+        val certs = if (signingInfo.hasMultipleSigners()) {
+            signingInfo.apkContentsSigners
+        } else {
+            signingInfo.signingCertificateHistory
+        }
+        certs?.firstOrNull()?.toByteArray()
+    } else {
+        val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+        info.signatures?.firstOrNull()?.toByteArray()
+    } ?: return null
+
+    MessageDigest.getInstance("SHA-1")
+        .digest(sigBytes)
+        .joinToString(":") { "%02X".format(it) }
+}.getOrNull()
 
 /**
  * Silent auto-sign-in using GetGoogleIdOption (one credential option per request).
@@ -111,6 +141,8 @@ fun attemptAutoSignIn(
             } else {
                 onUnauthenticated()
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.d(AUTH_TAG, "Silent auto-sign-in skipped: ${e.message}")
             onUnauthenticated()
@@ -127,7 +159,7 @@ fun onGoogleSignInClicked(
     scope: CoroutineScope,
     onAuthSuccess: () -> Unit,
     onAuthError: (String) -> Unit,
-    onAuthCancelled: () -> Unit = {},
+    onAuthCancelled: (String?) -> Unit = {},
 ) {
     if (FirebaseApp.getApps(context).isEmpty()) {
         onAuthError("Firebase is not configured in this build.")
@@ -169,12 +201,30 @@ fun onGoogleSignInClicked(
             } else {
                 onAuthError("Unexpected credential type received.")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: GetCredentialCancellationException) {
             Log.w(AUTH_TAG, "Google Sign-In cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val sha1 = getInstalledSigningSha1(context)
+            val detail = e.message?.takeIf { it.isNotBlank() }
+            val hint = buildString {
+                append("Sign-in did not complete")
+                if (detail != null) append(" ($detail)")
+                append(". If you selected your account and returned here, this APK's signing SHA-1 may not match Firebase")
+                if (sha1 != null) append(" (APK SHA-1: $sha1)")
+                append(".")
+            }
+            onAuthCancelled(hint)
         } catch (e: NoCredentialException) {
             Log.e(AUTH_TAG, "No Google credential available: ${e.message}", e)
-            onAuthError("No Google account found or app signing SHA-1 mismatch. Verify your Google account on this device.")
+            val sha1 = getInstalledSigningSha1(context)
+            val shaSuffix = if (sha1 != null) " (APK SHA-1: $sha1)" else ""
+            onAuthError("No Google account available or signing SHA-1 mismatch$shaSuffix.")
+        } catch (e: GetCredentialException) {
+            Log.e(AUTH_TAG, "Credential Manager error: ${e.type} - ${e.message}", e)
+            val sha1 = getInstalledSigningSha1(context)
+            val shaSuffix = if (sha1 != null) "\nAPK SHA-1: $sha1" else ""
+            onAuthError("${e.localizedMessage ?: "Google Sign-In failed"}$shaSuffix")
         } catch (e: Exception) {
             Log.e(AUTH_TAG, "Google Sign-In failed", e)
             onAuthError(e.localizedMessage ?: "Sign-in failed. Please try again.")

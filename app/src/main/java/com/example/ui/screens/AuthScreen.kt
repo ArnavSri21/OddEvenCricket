@@ -247,8 +247,11 @@ fun AuthScreen(
                             isSigningIn = false
                             errorMessage = msg
                         },
-                        onAuthCancelled = {
+                        onAuthCancelled = { hint ->
                             isSigningIn = false
+                            if (!hint.isNullOrBlank()) {
+                                errorMessage = hint
+                            }
                         },
                     )
                 },
