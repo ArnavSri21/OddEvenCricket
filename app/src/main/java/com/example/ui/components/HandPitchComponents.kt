@@ -70,6 +70,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -243,6 +244,8 @@ fun PitchDuelArena(
     isPlayerBatting: Boolean,
     promptText: String,
     modifier: Modifier = Modifier,
+    leftLabel: String? = null,
+    rightLabel: String? = null,
 ) {
     val stadium = LocalStadiumColors.current
     val cs = MaterialTheme.colorScheme
@@ -649,7 +652,7 @@ fun PitchDuelArena(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     DuelHandPanel(
-                        label = stringResource(R.string.label_you),
+                        label = leftLabel ?: stringResource(R.string.label_you),
                         roleTag = if (isPlayerBatting) "BAT" else "BOWL",
                         number = playerPick,
                         accentColor = if (isPlayerBatting) stadium.sixGold else stadium.fourMint,
@@ -725,16 +728,23 @@ fun PitchDuelArena(
                                         )
                                     }
                                     if (event.isSix || event.isFour || event.isWicket) {
-                                        Text(
-                                            text = when {
-                                                event.isWicket -> "BOWLED!"
-                                                event.isSix -> "MAX SIX"
-                                                else -> "FOUR!"
-                                            },
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontSize = 9.sp,
-                                            color = badgeBg,
-                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = cs.background.copy(alpha = 0.82f),
+                                            border = BorderStroke(0.75.dp, badgeBg.copy(alpha = 0.7f)),
+                                        ) {
+                                            Text(
+                                                text = when {
+                                                    event.isWicket -> "BOWLED!"
+                                                    event.isSix -> "MAX SIX"
+                                                    else -> "FOUR!"
+                                                },
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontSize = 9.sp,
+                                                color = badgeBg,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -742,7 +752,7 @@ fun PitchDuelArena(
                     }
 
                     DuelHandPanel(
-                        label = stringResource(R.string.label_cpu),
+                        label = rightLabel ?: stringResource(R.string.label_cpu),
                         roleTag = if (isPlayerBatting) "BOWL" else "BAT",
                         number = cpuPick,
                         accentColor = if (isPlayerBatting) stadium.fourMint else stadium.sixGold,
@@ -814,12 +824,15 @@ private fun DuelHandPanel(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge,
                 color = cs.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
             )
             Surface(
                 shape = RoundedCornerShape(6.dp),

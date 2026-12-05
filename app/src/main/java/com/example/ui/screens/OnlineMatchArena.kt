@@ -345,17 +345,46 @@ fun OnlineMatchPlayView(
                 }
 
                 // Live Pitch Duel Arena + Floating Broadcast Reactions Overlay
+                val activeBatterShort = remember(room.activeBatterUid, room.playerNames) {
+                    val raw = room.nameOf(room.activeBatterUid).trim()
+                    val clean = if (raw.contains("[BOT]")) raw.substringBefore(" [BOT]") else raw.substringBefore(" ")
+                    clean.take(10).ifBlank { "BATTER" }.uppercase()
+                }
+                val activeBowlerShort = remember(room.activeBowlerUid, room.playerNames) {
+                    val raw = room.nameOf(room.activeBowlerUid).trim()
+                    val clean = if (raw.contains("[BOT]")) raw.substringBefore(" [BOT]") else raw.substringBefore(" ")
+                    clean.take(10).ifBlank { "BOWLER" }.uppercase()
+                }
+                val leftIsBatting = when {
+                    isActiveBatter -> true
+                    isActiveBowler -> false
+                    else -> true
+                }
+                val pitchLeftLabel = when {
+                    isActiveBatter || isActiveBowler -> stringResource(R.string.label_you)
+                    else -> activeBatterShort
+                }
+                val pitchRightLabel = when {
+                    isActiveBatter -> activeBowlerShort
+                    isActiveBowler -> activeBatterShort
+                    else -> activeBowlerShort
+                }
+                val pitchLeftPick = if (leftIsBatting) lastEvent?.playerPick else lastEvent?.cpuPick
+                val pitchRightPick = if (leftIsBatting) lastEvent?.cpuPick else lastEvent?.playerPick
+
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
                 ) {
                     PitchDuelArena(
-                        playerPick = lastEvent?.playerPick,
-                        cpuPick = lastEvent?.cpuPick,
+                        playerPick = pitchLeftPick,
+                        cpuPick = pitchRightPick,
                         deliverySeq = room.lastDeliverySeq.toInt(),
                         lastDelivery = lastEvent,
-                        isPlayerBatting = true,
+                        isPlayerBatting = leftIsBatting,
+                        leftLabel = pitchLeftLabel,
+                        rightLabel = pitchRightLabel,
                         promptText = room.lastBallSummary.ifBlank { "Waiting for batter and bowler…" },
                         modifier = Modifier.fillMaxSize(),
                     )
