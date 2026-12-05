@@ -97,7 +97,9 @@ import com.example.ui.components.BroadcastCard
 import com.example.ui.components.BroadcastLivePill
 import com.example.ui.components.BroadcastSectionHeader
 import com.example.ui.components.PremiumActionButton
+import com.example.ui.components.PremiumGlassIconButton
 import com.example.ui.components.SegmentedBarOption
+import com.example.ui.components.StadiumChoiceChip
 import com.example.ui.components.StadiumMotion
 import com.example.ui.components.StadiumSegmentedBar
 import com.example.ui.components.staggeredEntrance
@@ -240,6 +242,11 @@ fun HomeScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .background(stadium.fourMint, CircleShape),
+                                )
                                 Text(
                                     text = (profile?.displayName ?: "Player").take(12),
                                     style = MaterialTheme.typography.labelMedium,
@@ -266,7 +273,7 @@ fun HomeScreen(
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            CompactGlassIconButton(
+                            PremiumGlassIconButton(
                                 icon = if (state.soundEnabled) {
                                     Icons.AutoMirrored.Rounded.VolumeUp
                                 } else {
@@ -276,31 +283,33 @@ fun HomeScreen(
                                     if (state.soundEnabled) R.string.cd_sound_on else R.string.cd_sound_off
                                 ),
                                 tint = if (state.soundEnabled) stadium.sixGoldBright else cs.onSurfaceVariant.copy(alpha = 0.45f),
+                                activeAccent = if (state.soundEnabled) stadium.sixGold else null,
                                 onClick = onToggleSound,
-                                testTag = "toggle_sound_button",
+                                modifier = Modifier.testTag("toggle_sound_button"),
                             )
-                            CompactGlassIconButton(
+                            PremiumGlassIconButton(
                                 icon = Icons.Rounded.Vibration,
                                 contentDescription = stringResource(
                                     if (state.hapticsEnabled) R.string.cd_haptics_on else R.string.cd_haptics_off
                                 ),
                                 tint = if (state.hapticsEnabled) stadium.fourMint else cs.onSurfaceVariant.copy(alpha = 0.45f),
+                                activeAccent = if (state.hapticsEnabled) stadium.fourMint else null,
                                 onClick = onToggleHaptics,
-                                testTag = "toggle_haptics_button",
+                                modifier = Modifier.testTag("toggle_haptics_button"),
                             )
-                            CompactGlassIconButton(
+                            PremiumGlassIconButton(
                                 icon = Icons.AutoMirrored.Rounded.HelpOutline,
                                 contentDescription = stringResource(R.string.cd_rules),
                                 tint = cs.onSurface,
                                 onClick = onOpenRules,
-                                testTag = "open_rules_button",
+                                modifier = Modifier.testTag("open_rules_button"),
                             )
-                            CompactGlassIconButton(
+                            PremiumGlassIconButton(
                                 icon = Icons.AutoMirrored.Rounded.Logout,
                                 contentDescription = "Sign out",
                                 tint = cs.onSurfaceVariant,
                                 onClick = { showSignOutDialog = true },
-                                testTag = "dashboard_sign_out_button",
+                                modifier = Modifier.testTag("dashboard_sign_out_button"),
                             )
                         }
                     }
@@ -514,11 +523,13 @@ fun HomeScreen(
                                 height = 46.dp,
                             )
 
-                            // Shared Compact Format Strip (replaces bulky 2x2 grid!)
+                            // Shared Compact Format Strip (Spring-Tactile Chips)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
+                                val accent = if (playTab == DashboardPlayTab.ONLINE) stadium.sixGold else stadium.fourMint
+                                val brightAccent = if (playTab == DashboardPlayTab.ONLINE) stadium.sixGoldBright else stadium.fourMintBright
                                 MatchFormat.entries.forEach { fmt ->
                                     val selected = state.selectedFormat == fmt
                                     val chipLabel = when (fmt) {
@@ -527,28 +538,17 @@ fun HomeScreen(
                                         MatchFormat.T3_BLITZ -> "3 Ov"
                                         MatchFormat.T5_CLASH -> "5 Ov"
                                     }
-                                    val accent = if (playTab == DashboardPlayTab.ONLINE) stadium.sixGold else stadium.fourMint
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (selected) accent.copy(alpha = 0.22f) else cs.surfaceContainer,
-                                        border = BorderStroke(
-                                            1.dp,
-                                            if (selected) accent else cs.outlineVariant,
-                                        ),
+                                    StadiumChoiceChip(
+                                        label = chipLabel,
+                                        selected = selected,
+                                        accent = accent,
+                                        brightAccent = brightAccent,
+                                        height = 40.dp,
                                         onClick = { onSelectFormat(fmt) },
                                         modifier = Modifier
                                             .weight(1f)
-                                            .height(40.dp)
                                             .testTag("format_${fmt.id}"),
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = chipLabel,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = if (selected) accent else cs.onSurfaceVariant,
-                                            )
-                                        }
-                                    }
+                                    )
                                 }
                             }
 
@@ -580,62 +580,29 @@ fun HomeScreen(
                                         ) {
                                             RoomMode.entries.forEach { mode ->
                                                 val isSel = onlineMode == mode
-                                                Surface(
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    color = if (isSel) stadium.sixGold.copy(alpha = 0.2f) else cs.surfaceContainer,
-                                                    border = BorderStroke(
-                                                        1.dp,
-                                                        if (isSel) stadium.sixGold else cs.outlineVariant,
-                                                    ),
+                                                StadiumChoiceChip(
+                                                    label = mode.label,
+                                                    icon = if (mode == RoomMode.DUEL_1V1) Icons.Rounded.SportsCricket else Icons.Rounded.Groups,
+                                                    selected = isSel,
+                                                    accent = stadium.sixGold,
+                                                    brightAccent = stadium.sixGoldBright,
+                                                    height = 44.dp,
                                                     onClick = { onlineMode = mode },
                                                     modifier = Modifier
                                                         .weight(1f)
-                                                        .height(44.dp)
                                                         .testTag("online_mode_${mode.wireValue.lowercase()}"),
-                                                ) {
-                                                    Row(
-                                                        horizontalArrangement = Arrangement.Center,
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = if (mode == RoomMode.DUEL_1V1) Icons.Rounded.SportsCricket else Icons.Rounded.Groups,
-                                                            contentDescription = null,
-                                                            tint = if (isSel) stadium.sixGoldBright else cs.onSurfaceVariant,
-                                                            modifier = Modifier.size(16.dp),
-                                                        )
-                                                        Spacer(modifier = Modifier.width(6.dp))
-                                                        Text(
-                                                            text = mode.label,
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            color = if (isSel) stadium.sixGoldBright else cs.onSurfaceVariant,
-                                                        )
-                                                    }
-                                                }
+                                                )
                                             }
 
-                                            Surface(
-                                                shape = RoundedCornerShape(12.dp),
-                                                color = if (openLobby) stadium.fourMint.copy(alpha = 0.16f) else cs.surfaceContainer,
-                                                border = BorderStroke(
-                                                    1.dp,
-                                                    if (openLobby) stadium.fourMint else cs.outlineVariant,
-                                                ),
+                                            StadiumChoiceChip(
+                                                label = if (openLobby) "Public" else "Private",
+                                                selected = openLobby,
+                                                accent = stadium.fourMint,
+                                                brightAccent = stadium.fourMintBright,
+                                                height = 44.dp,
                                                 onClick = { openLobby = !openLobby },
-                                                modifier = Modifier
-                                                    .height(44.dp)
-                                                    .testTag("toggle_open_lobby"),
-                                            ) {
-                                                Box(
-                                                    modifier = Modifier.padding(horizontal = 12.dp),
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Text(
-                                                        text = if (openLobby) "Public" else "Private",
-                                                        style = MaterialTheme.typography.labelSmall,
-                                                        color = if (openLobby) stadium.fourMintBright else cs.onSurfaceVariant,
-                                                    )
-                                                }
-                                            }
+                                                modifier = Modifier.testTag("toggle_open_lobby"),
+                                            )
                                         }
 
                                         PremiumActionButton(
@@ -700,27 +667,17 @@ fun HomeScreen(
                                         ) {
                                             AiDifficulty.entries.forEach { diff ->
                                                 val sel = state.selectedDifficulty == diff
-                                                Surface(
-                                                    shape = RoundedCornerShape(12.dp),
-                                                    color = if (sel) stadium.fourMint.copy(alpha = 0.22f) else cs.surfaceContainer,
-                                                    border = BorderStroke(
-                                                        1.dp,
-                                                        if (sel) stadium.fourMint else cs.outlineVariant,
-                                                    ),
+                                                StadiumChoiceChip(
+                                                    label = stringResource(diff.nameRes),
+                                                    selected = sel,
+                                                    accent = stadium.fourMint,
+                                                    brightAccent = stadium.fourMintBright,
+                                                    height = 44.dp,
                                                     onClick = { onSelectDifficulty(diff) },
                                                     modifier = Modifier
                                                         .weight(1f)
-                                                        .height(44.dp)
                                                         .testTag("difficulty_${diff.id}"),
-                                                ) {
-                                                    Box(contentAlignment = Alignment.Center) {
-                                                        Text(
-                                                            text = stringResource(diff.nameRes),
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            color = if (sel) stadium.fourMintBright else cs.onSurfaceVariant,
-                                                        )
-                                                    }
-                                                }
+                                                )
                                             }
                                         }
 
@@ -989,34 +946,6 @@ fun HomeScreen(
     }
 }
 
-@Composable
-private fun CompactGlassIconButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    contentDescription: String,
-    tint: Color,
-    onClick: () -> Unit,
-    testTag: String,
-) {
-    val cs = MaterialTheme.colorScheme
-    val stadium = LocalStadiumColors.current
-    Surface(
-        shape = CircleShape,
-        color = cs.background.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, stadium.rimTop),
-    ) {
-        IconButton(
-            onClick = onClick,
-            modifier = Modifier.testTag(testTag),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = tint,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
 
 @Composable
 private fun InlineStatBadge(

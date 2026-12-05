@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -21,7 +22,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -32,9 +32,7 @@ import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,12 +45,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -68,6 +68,7 @@ import com.example.game.TeamSide
 import com.example.ui.components.BroadcastCard
 import com.example.ui.components.BroadcastSectionHeader
 import com.example.ui.components.PremiumActionButton
+import com.example.ui.components.PremiumOutlineButton
 import com.example.ui.components.StadiumAtmosphereBackground
 import com.example.ui.components.VictoryConfettiOverlay
 import com.example.ui.components.staggeredEntrance
@@ -126,23 +127,32 @@ fun MatchResultScreen(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter,
         ) {
+            val scrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 640.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(scrollState),
             ) {
-                // Trophy / Stadium Result Header with Victory Confetti
+                // Trophy / Stadium Result Header with GPU Scroll Parallax + Victory Confetti
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(238.dp),
+                        .height(238.dp)
+                        .clipToBounds(),
                 ) {
                     Image(
                         painter = painterResource(id = heroImageRes),
                         contentDescription = stringResource(R.string.cd_trophy_banner),
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                translationY = scrollState.value * 0.35f
+                                val zoom = 1f + (scrollState.value / 1800f).coerceIn(0f, 0.1f)
+                                scaleX = zoom
+                                scaleY = zoom
+                            },
                     )
                     Box(
                         modifier = Modifier
@@ -266,30 +276,19 @@ fun MatchResultScreen(
                         modifier = Modifier.staggeredEntrance(3),
                     )
 
-                    OutlinedButton(
+                    PremiumOutlineButton(
+                        text = stringResource(R.string.match_stats_title),
+                        icon = Icons.Rounded.BarChart,
+                        accent = stadium.sixGold,
+                        brightAccent = stadium.sixGoldBright,
+                        height = 52.dp,
+                        fontSize = 20.sp,
                         onClick = { showMatchStats = true },
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, stadium.sixGold.copy(alpha = 0.65f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
                             .staggeredEntrance(4)
                             .testTag("result_match_stats_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.BarChart,
-                            contentDescription = null,
-                            tint = stadium.sixGoldBright,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.match_stats_title),
-                            fontFamily = StadiumDisplayFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            color = stadium.sixGoldBright,
-                        )
-                    }
+                    )
 
                     // Bottom Action Row
                     Row(
@@ -298,25 +297,18 @@ fun MatchResultScreen(
                             .staggeredEntrance(5),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        OutlinedButton(
+                        PremiumOutlineButton(
+                            text = stringResource(R.string.result_home),
+                            icon = Icons.Rounded.Home,
+                            accent = stadium.rimTop,
+                            brightAccent = cs.onSurface,
+                            height = 56.dp,
+                            fontSize = 20.sp,
                             onClick = onBackToHome,
                             modifier = Modifier
                                 .weight(1f)
-                                .height(56.dp)
                                 .testTag("result_home_button"),
-                            shape = RoundedCornerShape(18.dp),
-                            border = BorderStroke(1.5.dp, stadium.rimTop),
-                        ) {
-                            Icon(Icons.Rounded.Home, contentDescription = null, tint = cs.onSurface)
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.result_home),
-                                fontFamily = StadiumDisplayFont,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp,
-                                color = cs.onSurface,
-                            )
-                        }
+                        )
 
                         PremiumActionButton(
                             text = stringResource(R.string.result_rematch),
@@ -352,6 +344,14 @@ private fun InningsScorecardBox(
     modifier: Modifier = Modifier,
 ) {
     val cs = MaterialTheme.colorScheme
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { revealed = true }
+    val animatedRuns by animateIntAsState(
+        targetValue = if (revealed) innings.runs else 0,
+        animationSpec = tween(durationMillis = 620, delayMillis = 120, easing = FastOutSlowInEasing),
+        label = "result_runs_$title",
+    )
+
     BroadcastCard(
         modifier = modifier,
         shape = RoundedCornerShape(20.dp),
@@ -368,11 +368,31 @@ private fun InningsScorecardBox(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = accent,
-                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = accent,
+                    )
+                    if (isWinner) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = accent.copy(alpha = 0.22f),
+                            border = BorderStroke(0.75.dp, accent.copy(alpha = 0.7f)),
+                        ) {
+                            Text(
+                                text = "WIN",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 9.sp,
+                                color = accent,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
                 Text(
                     text = "${innings.oversText} OV",
                     style = MaterialTheme.typography.labelSmall,
@@ -381,7 +401,7 @@ private fun InningsScorecardBox(
             }
 
             Text(
-                text = "${innings.runs}/${innings.wickets}",
+                text = "$animatedRuns/${innings.wickets}",
                 fontFamily = StadiumDisplayFont,
                 fontWeight = FontWeight.Bold,
                 fontSize = 42.sp,

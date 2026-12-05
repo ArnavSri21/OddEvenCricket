@@ -92,6 +92,7 @@ import com.example.ui.components.BroadcastSectionHeader
 import com.example.ui.components.PremiumActionButton
 import com.example.ui.components.SegmentedBarOption
 import com.example.ui.components.ShimmerSkeletonCard
+import com.example.ui.components.StadiumChoiceChip
 import com.example.ui.components.StadiumMotion
 import com.example.ui.components.StadiumSegmentedBar
 import com.example.ui.components.staggeredEntrance
@@ -706,27 +707,14 @@ private fun GroupDetailScreen(
                                     MatchFormat.T3_BLITZ -> "3 Ov"
                                     MatchFormat.T5_CLASH -> "5 Ov"
                                 }
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (isSelected) stadium.sixGold.copy(alpha = 0.22f) else cs.surfaceContainer,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isSelected) stadium.sixGold else cs.outlineVariant,
-                                    ),
+                                StadiumChoiceChip(
+                                    label = shortLabel,
+                                    selected = isSelected,
+                                    accent = stadium.sixGold,
+                                    brightAccent = stadium.sixGoldBright,
+                                    height = 40.dp,
                                     onClick = { selectedFormat = fmt },
-                                    modifier = Modifier.height(40.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier.padding(horizontal = 14.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            text = shortLabel,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (isSelected) stadium.sixGoldBright else cs.onSurfaceVariant,
-                                        )
-                                    }
-                                }
+                                )
                             }
                         }
 

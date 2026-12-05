@@ -87,8 +87,10 @@ import com.example.ui.components.BroadcastLivePill
 import com.example.ui.components.LiquidGlassTabItem
 import com.example.ui.components.LiquidGlassTaskbar
 import com.example.ui.components.PremiumActionButton
+import com.example.ui.components.PremiumGlassIconButton
 import com.example.ui.components.RulesBottomSheet
 import com.example.ui.components.StadiumAtmosphereBackground
+import com.example.ui.components.StadiumChoiceChip
 import com.example.ui.components.StadiumMotion
 import com.example.ui.components.staggeredEntrance
 import com.example.ui.theme.LocalStadiumColors
@@ -381,7 +383,7 @@ private fun OfflineSoloHomeScreen(
                     )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OfflineGlassIconButton(
+                        PremiumGlassIconButton(
                             icon = if (state.soundEnabled) {
                                 Icons.AutoMirrored.Rounded.VolumeUp
                             } else {
@@ -391,24 +393,26 @@ private fun OfflineSoloHomeScreen(
                                 if (state.soundEnabled) R.string.cd_sound_on else R.string.cd_sound_off
                             ),
                             tint = if (state.soundEnabled) stadium.sixGoldBright else cs.onSurfaceVariant.copy(alpha = 0.45f),
+                            activeAccent = if (state.soundEnabled) stadium.sixGold else null,
                             onClick = onToggleSound,
-                            testTag = "offline_toggle_sound",
+                            modifier = Modifier.testTag("offline_toggle_sound"),
                         )
-                        OfflineGlassIconButton(
+                        PremiumGlassIconButton(
                             icon = Icons.Rounded.Vibration,
                             contentDescription = stringResource(
                                 if (state.hapticsEnabled) R.string.cd_haptics_on else R.string.cd_haptics_off
                             ),
                             tint = if (state.hapticsEnabled) stadium.fourMint else cs.onSurfaceVariant.copy(alpha = 0.45f),
+                            activeAccent = if (state.hapticsEnabled) stadium.fourMint else null,
                             onClick = onToggleHaptics,
-                            testTag = "offline_toggle_haptics",
+                            modifier = Modifier.testTag("offline_toggle_haptics"),
                         )
-                        OfflineGlassIconButton(
+                        PremiumGlassIconButton(
                             icon = Icons.AutoMirrored.Rounded.HelpOutline,
                             contentDescription = stringResource(R.string.cd_rules),
                             tint = cs.onSurface,
                             onClick = onOpenRules,
-                            testTag = "offline_open_rules",
+                            modifier = Modifier.testTag("offline_open_rules"),
                         )
                     }
                 }
@@ -485,27 +489,17 @@ private fun OfflineSoloHomeScreen(
                                     MatchFormat.T3_BLITZ -> "3 Ov"
                                     MatchFormat.T5_CLASH -> "5 Ov"
                                 }
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (selected) stadium.fourMint.copy(alpha = 0.22f) else cs.surfaceContainer,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (selected) stadium.fourMint else cs.outlineVariant,
-                                    ),
+                                StadiumChoiceChip(
+                                    label = chipLabel,
+                                    selected = selected,
+                                    accent = stadium.fourMint,
+                                    brightAccent = stadium.fourMintBright,
+                                    height = 42.dp,
                                     onClick = { onSelectFormat(fmt) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(42.dp)
                                         .testTag("offline_format_${fmt.id}"),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = chipLabel,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (selected) stadium.fourMintBright else cs.onSurfaceVariant,
-                                        )
-                                    }
-                                }
+                                )
                             }
                         }
 
@@ -520,27 +514,17 @@ private fun OfflineSoloHomeScreen(
                         ) {
                             AiDifficulty.entries.forEach { diff ->
                                 val sel = state.selectedDifficulty == diff
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (sel) stadium.sixGold.copy(alpha = 0.22f) else cs.surfaceContainer,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (sel) stadium.sixGold else cs.outlineVariant,
-                                    ),
+                                StadiumChoiceChip(
+                                    label = stringResource(diff.nameRes),
+                                    selected = sel,
+                                    accent = stadium.sixGold,
+                                    brightAccent = stadium.sixGoldBright,
+                                    height = 44.dp,
                                     onClick = { onSelectDifficulty(diff) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(44.dp)
                                         .testTag("offline_difficulty_${diff.id}"),
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Text(
-                                            text = stringResource(diff.nameRes),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (sel) stadium.sixGoldBright else cs.onSurfaceVariant,
-                                        )
-                                    }
-                                }
+                                )
                             }
                         }
 
@@ -664,34 +648,6 @@ private fun OfflineStatsTab(
     }
 }
 
-@Composable
-private fun OfflineGlassIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    tint: Color,
-    onClick: () -> Unit,
-    testTag: String,
-) {
-    val cs = MaterialTheme.colorScheme
-    val stadium = LocalStadiumColors.current
-    Surface(
-        shape = CircleShape,
-        color = cs.background.copy(alpha = 0.72f),
-        border = BorderStroke(1.dp, stadium.rimTop),
-    ) {
-        IconButton(
-            onClick = onClick,
-            modifier = Modifier.testTag(testTag),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = tint,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
 
 @Composable
 private fun OfflineStatChip(

@@ -45,7 +45,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -56,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.SportsCricket
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.runtime.remember
 import com.example.R
@@ -67,11 +70,15 @@ import com.example.online.ReactionType
 import com.example.online.RoomMode
 import com.example.ui.components.AnimatedScoreText
 import com.example.ui.components.BroadcastCard
+import com.example.ui.components.BroadcastChaseBar
 import com.example.ui.components.BroadcastLivePill
 import com.example.ui.components.FloatingReactionsOverlay
 import com.example.ui.components.NumberPadGrid
+import com.example.ui.components.OrbitalCrestBadge
 import com.example.ui.components.PitchDuelArena
 import com.example.ui.components.PremiumActionButton
+import com.example.ui.components.PremiumGlassIconButton
+import com.example.ui.components.PremiumOutlineButton
 import com.example.ui.components.ReactionBubbleEvent
 import com.example.ui.components.ReactionPickerBar
 import com.example.ui.components.RecentBallsTicker
@@ -177,47 +184,28 @@ fun OnlineMatchPlayView(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = stadium.glassTop,
-                                border = BorderStroke(1.dp, stadium.fourMint.copy(alpha = 0.55f)),
-                            ) {
-                                IconButton(
-                                    onClick = { showMatchStats = true },
-                                    modifier = Modifier.testTag("online_match_stats_button"),
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.BarChart,
-                                        contentDescription = stringResource(R.string.cd_match_stats),
-                                        tint = stadium.fourMintBright,
-                                    )
-                                }
-                            }
-                            Surface(
-                                shape = CircleShape,
-                                color = stadium.glassTop,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (soundEnabled) stadium.sixGold.copy(alpha = 0.55f) else stadium.rimTop,
+                            PremiumGlassIconButton(
+                                icon = Icons.Rounded.BarChart,
+                                contentDescription = stringResource(R.string.cd_match_stats),
+                                tint = stadium.fourMintBright,
+                                activeAccent = stadium.fourMint,
+                                onClick = { showMatchStats = true },
+                                modifier = Modifier.testTag("online_match_stats_button"),
+                            )
+                            PremiumGlassIconButton(
+                                icon = if (soundEnabled) {
+                                    Icons.AutoMirrored.Rounded.VolumeUp
+                                } else {
+                                    Icons.AutoMirrored.Rounded.VolumeOff
+                                },
+                                contentDescription = stringResource(
+                                    if (soundEnabled) R.string.cd_sound_on else R.string.cd_sound_off
                                 ),
-                            ) {
-                                IconButton(
-                                    onClick = onToggleSound,
-                                    modifier = Modifier.testTag("online_sound_button"),
-                                ) {
-                                    Icon(
-                                        imageVector = if (soundEnabled) {
-                                            Icons.AutoMirrored.Rounded.VolumeUp
-                                        } else {
-                                            Icons.AutoMirrored.Rounded.VolumeOff
-                                        },
-                                        contentDescription = stringResource(
-                                            if (soundEnabled) R.string.cd_sound_on else R.string.cd_sound_off
-                                        ),
-                                        tint = if (soundEnabled) stadium.sixGoldBright else cs.onSurfaceVariant.copy(alpha = 0.5f),
-                                    )
-                                }
-                            }
+                                tint = if (soundEnabled) stadium.sixGoldBright else cs.onSurfaceVariant.copy(alpha = 0.55f),
+                                activeAccent = if (soundEnabled) stadium.sixGold else null,
+                                onClick = onToggleSound,
+                                modifier = Modifier.testTag("online_sound_button"),
+                            )
                         }
                     },
                 )
@@ -340,25 +328,17 @@ fun OnlineMatchPlayView(
                         if (room.inningsNumber == 2L && room.targetRuns > 0L) {
                             val needed = (room.targetRuns - room.runs).coerceAtLeast(0L)
                             val targetProgress = (room.runs.toFloat() / room.targetRuns.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
-                            val animatedProgress by animateFloatAsState(
-                                targetValue = targetProgress,
-                                animationSpec = spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow),
-                                label = "online_chase_progress",
-                            )
                             val ballsLeft = if (room.maxBalls > 0L) " off ${(room.maxBalls - room.balls).coerceAtLeast(0L)} balls" else ""
                             Text(
                                 text = "TARGET ${room.targetRuns} • NEED $needed$ballsLeft",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = stadium.sixGoldBright,
                             )
-                            LinearProgressIndicator(
-                                progress = { animatedProgress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(7.dp)
-                                    .clip(RoundedCornerShape(999.dp)),
-                                color = stadium.sixGold,
-                                trackColor = cs.background.copy(alpha = 0.85f),
+                            BroadcastChaseBar(
+                                progress = targetProgress,
+                                accent = stadium.sixGold,
+                                brightAccent = stadium.sixGoldBright,
+                                height = 8.dp,
                             )
                         }
                     }
@@ -476,6 +456,15 @@ fun OnlineInningsBreakView(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                OrbitalCrestBadge(
+                    icon = Icons.Rounded.SportsCricket,
+                    accent = stadium.sixGold,
+                    brightAccent = stadium.sixGoldBright,
+                    deepAccent = stadium.sixGoldDeep,
+                    containerColor = stadium.sixGoldContainer,
+                    size = 86.dp,
+                    modifier = Modifier.staggeredEntrance(0),
+                )
                 BroadcastLivePill(
                     label = "HALF-TIME • ROOM ${room.roomCode}",
                     accentColor = stadium.sixGold,
@@ -521,30 +510,19 @@ fun OnlineInningsBreakView(
                     }
                 }
 
-                OutlinedButton(
+                PremiumOutlineButton(
+                    text = stringResource(R.string.match_stats_title),
+                    icon = Icons.Rounded.BarChart,
+                    accent = stadium.sixGold,
+                    brightAccent = stadium.sixGoldBright,
+                    height = 52.dp,
+                    fontSize = 19.sp,
                     onClick = { showMatchStats = true },
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, stadium.sixGold.copy(alpha = 0.6f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
                         .staggeredEntrance(3)
                         .testTag("online_break_match_stats_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.BarChart,
-                        contentDescription = null,
-                        tint = stadium.sixGoldBright,
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.match_stats_title),
-                        fontFamily = StadiumDisplayFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 19.sp,
-                        color = stadium.sixGoldBright,
-                    )
-                }
+                )
 
                 if (currentUserId == room.hostUid || currentUserId == room.captainAUid || currentUserId == room.captainBUid) {
                     PremiumActionButton(
@@ -603,16 +581,18 @@ fun OnlineMatchResultView(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopCenter,
         ) {
+            val scrollState = rememberScrollState()
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 620.dp)
-                    .verticalScroll(rememberScrollState()),
+                    .verticalScroll(scrollState),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(232.dp),
+                        .height(232.dp)
+                        .clipToBounds(),
                 ) {
                     Image(
                         painter = painterResource(
@@ -620,7 +600,14 @@ fun OnlineMatchResultView(
                         ),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                translationY = scrollState.value * 0.35f
+                                val zoom = 1f + (scrollState.value / 1800f).coerceIn(0f, 0.1f)
+                                scaleX = zoom
+                                scaleY = zoom
+                            },
                     )
                     Box(
                         modifier = Modifier
@@ -749,30 +736,19 @@ fun OnlineMatchResultView(
                         }
                     }
 
-                    OutlinedButton(
+                    PremiumOutlineButton(
+                        text = stringResource(R.string.match_stats_title),
+                        icon = Icons.Rounded.BarChart,
+                        accent = stadium.sixGold,
+                        brightAccent = stadium.sixGoldBright,
+                        height = 52.dp,
+                        fontSize = 20.sp,
                         onClick = { showMatchStats = true },
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, stadium.sixGold.copy(alpha = 0.65f)),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
                             .staggeredEntrance(3)
                             .testTag("online_result_match_stats_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.BarChart,
-                            contentDescription = null,
-                            tint = stadium.sixGoldBright,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.match_stats_title),
-                            fontFamily = StadiumDisplayFont,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            color = stadium.sixGoldBright,
-                        )
-                    }
+                    )
 
                     PremiumActionButton(
                         text = "BACK TO DASHBOARD",

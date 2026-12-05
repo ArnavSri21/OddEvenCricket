@@ -83,6 +83,7 @@ import com.example.ui.components.BroadcastSectionHeader
 import com.example.ui.components.PremiumActionButton
 import com.example.ui.components.SegmentedBarOption
 import com.example.ui.components.ShimmerSkeletonCard
+import com.example.ui.components.StadiumChoiceChip
 import com.example.ui.components.StadiumMotion
 import com.example.ui.components.StadiumSegmentedBar
 import com.example.ui.components.staggeredEntrance
@@ -277,29 +278,17 @@ fun PlayerStatsScreen(
                 ) {
                     StatsModeFilter.entries.forEach { filter ->
                         val isSelected = selectedFilter == filter
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isSelected) stadium.sixGold.copy(alpha = 0.22f) else cs.surfaceContainer,
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) stadium.sixGold else cs.outlineVariant,
-                            ),
+                        StadiumChoiceChip(
+                            label = filter.label,
+                            selected = isSelected,
+                            accent = stadium.sixGold,
+                            brightAccent = stadium.sixGoldBright,
+                            height = 42.dp,
                             onClick = { selectedFilter = filter },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(42.dp)
                                 .testTag("stats_filter_${filter.name.lowercase()}"),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = filter.label,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (isSelected) stadium.sixGoldBright else cs.onSurfaceVariant,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
+                        )
                     }
                 }
 

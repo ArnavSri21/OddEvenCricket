@@ -2,13 +2,8 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,24 +13,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.SportsCricket
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,10 +31,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +42,9 @@ import com.example.game.CricketUiState
 import com.example.game.TeamSide
 import com.example.ui.components.BroadcastCard
 import com.example.ui.components.BroadcastLivePill
+import com.example.ui.components.OrbitalCrestBadge
 import com.example.ui.components.PremiumActionButton
+import com.example.ui.components.PremiumOutlineButton
 import com.example.ui.components.StadiumAtmosphereBackground
 import com.example.ui.components.staggeredEntrance
 import com.example.ui.theme.LocalStadiumColors
@@ -82,15 +68,18 @@ fun InningsBreakScreen(
     val firstTeamName = if (first.battingSide == TeamSide.PLAYER) "YOU" else "CPU"
     val chasingTeamName = if (first.battingSide == TeamSide.PLAYER) "CPU" else "YOU"
 
-    val infinite = rememberInfiniteTransition(label = "break_crest_pulse")
-    val crestPulse by infinite.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.07f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2000, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "break_pulse",
+    var scoreRevealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { scoreRevealed = true }
+
+    val animatedRuns by animateIntAsState(
+        targetValue = if (scoreRevealed) first.runs else 0,
+        animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
+        label = "break_runs_rollup",
+    )
+    val animatedTarget by animateIntAsState(
+        targetValue = if (scoreRevealed) target else 0,
+        animationSpec = tween(durationMillis = 620, delayMillis = 90, easing = FastOutSlowInEasing),
+        label = "break_target_rollup",
     )
 
     StadiumAtmosphereBackground {
@@ -109,42 +98,15 @@ fun InningsBreakScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(86.dp)
-                        .staggeredEntrance(0),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(84.dp)
-                            .graphicsLayer {
-                                scaleX = crestPulse
-                                scaleY = crestPulse
-                            }
-                            .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(stadium.sixGold.copy(alpha = 0.3f), Color.Transparent)
-                                )
-                            ),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(68.dp)
-                            .clip(CircleShape)
-                            .background(stadium.sixGoldContainer)
-                            .border(2.dp, stadium.sixGoldBright, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SportsCricket,
-                            contentDescription = null,
-                            tint = stadium.sixGoldBright,
-                            modifier = Modifier.size(34.dp),
-                        )
-                    }
-                }
+                OrbitalCrestBadge(
+                    icon = Icons.Rounded.SportsCricket,
+                    accent = stadium.sixGold,
+                    brightAccent = stadium.sixGoldBright,
+                    deepAccent = stadium.sixGoldDeep,
+                    containerColor = stadium.sixGoldContainer,
+                    size = 94.dp,
+                    modifier = Modifier.staggeredEntrance(0),
+                )
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -183,7 +145,7 @@ fun InningsBreakScreen(
                             color = cs.onSurfaceVariant,
                         )
                         Text(
-                            text = "${first.runs}/${first.wickets}",
+                            text = "$animatedRuns/${first.wickets}",
                             fontFamily = StadiumDisplayFont,
                             fontWeight = FontWeight.Bold,
                             fontSize = 62.sp,
@@ -224,7 +186,7 @@ fun InningsBreakScreen(
                             color = stadium.sixGoldBright,
                         )
                         Text(
-                            text = "$target RUNS",
+                            text = "$animatedTarget RUNS",
                             fontFamily = StadiumDisplayFont,
                             fontWeight = FontWeight.Bold,
                             fontSize = 38.sp,
@@ -247,30 +209,19 @@ fun InningsBreakScreen(
                     }
                 }
 
-                OutlinedButton(
+                PremiumOutlineButton(
+                    text = stringResource(R.string.match_stats_title),
+                    icon = Icons.Rounded.BarChart,
+                    accent = stadium.sixGold,
+                    brightAccent = stadium.sixGoldBright,
+                    height = 52.dp,
+                    fontSize = 19.sp,
                     onClick = { showMatchStats = true },
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, stadium.sixGold.copy(alpha = 0.6f)),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
                         .staggeredEntrance(4)
                         .testTag("break_match_stats_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.BarChart,
-                        contentDescription = null,
-                        tint = stadium.sixGoldBright,
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.match_stats_title),
-                        fontFamily = StadiumDisplayFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 19.sp,
-                        color = stadium.sixGoldBright,
-                    )
-                }
+                )
 
                 PremiumActionButton(
                     text = stringResource(R.string.break_start_second),

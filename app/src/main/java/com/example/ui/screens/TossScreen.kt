@@ -5,10 +5,13 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,8 +45,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -57,8 +63,10 @@ import com.example.game.TossCall
 import com.example.ui.components.BroadcastCard
 import com.example.ui.components.BroadcastSectionHeader
 import com.example.ui.components.HandGestureIllustration
+import kotlinx.coroutines.launch
 import com.example.ui.components.NumberPadGrid
 import com.example.ui.components.PremiumActionButton
+import com.example.ui.components.PremiumGlassIconButton
 import com.example.ui.components.StadiumAtmosphereBackground
 import com.example.ui.components.StadiumMotion
 import com.example.ui.components.staggeredEntrance
@@ -82,13 +90,25 @@ fun TossScreen(
     val toss = state.tossState
 
     val revealScale = remember { Animatable(1f) }
+    val coinSpin = remember { Animatable(0f) }
     LaunchedEffect(toss.playerThrow, toss.cpuThrow, toss.winner) {
         if (toss.playerThrow != null || toss.winner != null) {
             revealScale.snapTo(0.84f)
-            revealScale.animateTo(
-                targetValue = 1f,
-                animationSpec = StadiumMotion.ExpressivePop,
-            )
+            coinSpin.snapTo(0f)
+            kotlinx.coroutines.coroutineScope {
+                launch {
+                    revealScale.animateTo(
+                        targetValue = 1f,
+                        animationSpec = StadiumMotion.ExpressivePop,
+                    )
+                }
+                launch {
+                    coinSpin.animateTo(
+                        targetValue = 720f,
+                        animationSpec = tween(durationMillis = 560, easing = StadiumMotion.EmphasizedDecelerate),
+                    )
+                }
+            }
         }
     }
 
@@ -115,22 +135,13 @@ fun TossScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = cs.surfaceContainer,
-                        border = BorderStroke(1.dp, stadium.rimTop),
-                    ) {
-                        IconButton(
-                            onClick = onBack,
-                            modifier = Modifier.testTag("toss_back_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.cd_back),
-                                tint = cs.onSurface,
-                            )
-                        }
-                    }
+                    PremiumGlassIconButton(
+                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.cd_back),
+                        tint = cs.onSurface,
+                        onClick = onBack,
+                        modifier = Modifier.testTag("toss_back_button"),
+                    )
 
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
@@ -220,14 +231,35 @@ fun TossScreen(
                                 isMirrored = false,
                             )
 
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "+",
-                                    fontFamily = StadiumDisplayFont,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 32.sp,
-                                    color = cs.onSurfaceVariant,
-                                )
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                // 3D-Flipping Metallic Broadcast Toss Medallion
+                                Box(
+                                    modifier = Modifier
+                                        .size(50.dp)
+                                        .graphicsLayer {
+                                            rotationY = coinSpin.value
+                                            cameraDistance = 14f * density
+                                        }
+                                        .clip(CircleShape)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                listOf(stadium.sixGoldBright, stadium.sixGoldDeep)
+                                            )
+                                        )
+                                        .border(2.dp, Color.White.copy(alpha = 0.6f), CircleShape),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = toss.sum?.toString() ?: "+",
+                                        fontFamily = StadiumDisplayFont,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 24.sp,
+                                        color = cs.onPrimary,
+                                    )
+                                }
                                 val sum = toss.sum
                                 AnimatedVisibility(
                                     visible = sum != null,
@@ -243,12 +275,12 @@ fun TossScreen(
                                             border = BorderStroke(1.dp, stadium.sixGold.copy(alpha = 0.7f)),
                                         ) {
                                             Text(
-                                                text = "= $sum (${if (toss.sumIsOdd == true) "ODD" else "EVEN"})",
+                                                text = if (toss.sumIsOdd == true) "SUM $sum • ODD" else "SUM $sum • EVEN",
                                                 fontFamily = ScoreboardMonoFont,
                                                 fontWeight = FontWeight.Bold,
-                                                fontSize = 13.sp,
+                                                fontSize = 12.sp,
                                                 color = stadium.sixGoldBright,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                             )
                                         }
                                     }

@@ -41,12 +41,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -59,11 +61,15 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
@@ -195,8 +201,8 @@ fun StadiumAtmosphereBackground(
 
                 val leftBrush = Brush.radialGradient(
                     colors = listOf(
-                        animatedPrimary.copy(alpha = 0.13f),
-                        animatedPrimary.copy(alpha = 0.035f),
+                        animatedPrimary.copy(alpha = 0.16f),
+                        animatedPrimary.copy(alpha = 0.045f),
                         Color.Transparent,
                     ),
                     center = leftBase,
@@ -204,33 +210,92 @@ fun StadiumAtmosphereBackground(
                 )
                 val rightBrush = Brush.radialGradient(
                     colors = listOf(
-                        animatedSecondary.copy(alpha = 0.11f),
-                        animatedSecondary.copy(alpha = 0.025f),
+                        animatedSecondary.copy(alpha = 0.13f),
+                        animatedSecondary.copy(alpha = 0.032f),
                         Color.Transparent,
                     ),
                     center = rightBase,
                     radius = rightRadius,
                 )
-                val arcColor = Color.White.copy(alpha = 0.032f)
+                // Volumetric stadium floodlight cones sweeping subtly from upper towers
+                val leftBeamPath = Path().apply {
+                    moveTo(w * 0.05f, 0f)
+                    lineTo(w * 0.24f, 0f)
+                    lineTo(w * 0.62f, h * 0.56f)
+                    lineTo(w * 0.16f, h * 0.56f)
+                    close()
+                }
+                val rightBeamPath = Path().apply {
+                    moveTo(w * 0.76f, 0f)
+                    lineTo(w * 0.96f, 0f)
+                    lineTo(w * 0.84f, h * 0.54f)
+                    lineTo(w * 0.38f, h * 0.54f)
+                    close()
+                }
+                val leftBeamBrush = Brush.verticalGradient(
+                    colors = listOf(
+                        animatedPrimary.copy(alpha = 0.065f),
+                        animatedPrimary.copy(alpha = 0.018f),
+                        Color.Transparent,
+                    ),
+                    startY = 0f,
+                    endY = h * 0.56f,
+                )
+                val rightBeamBrush = Brush.verticalGradient(
+                    colors = listOf(
+                        animatedSecondary.copy(alpha = 0.055f),
+                        animatedSecondary.copy(alpha = 0.014f),
+                        Color.Transparent,
+                    ),
+                    startY = 0f,
+                    endY = h * 0.54f,
+                )
+                val arcColor = Color.White.copy(alpha = 0.036f)
                 val arcCenter = Offset(w * 0.5f, h * 0.96f)
-                val outerArcR = w * 0.72f
+                val outerArcR = w * 0.74f
                 val innerArcR = w * 0.44f
-                val driftAmplitude = w * 0.045f
+                val driftAmplitude = w * 0.048f
+
+                // Subtle floating night-stadium bokeh motes (precomputed coordinates)
+                val moteCoords = listOf(
+                    Triple(0.14f, 0.22f, 2.2f),
+                    Triple(0.32f, 0.14f, 1.7f),
+                    Triple(0.71f, 0.18f, 2.5f),
+                    Triple(0.86f, 0.29f, 1.9f),
+                    Triple(0.24f, 0.46f, 1.6f),
+                    Triple(0.64f, 0.38f, 2.1f),
+                    Triple(0.48f, 0.26f, 1.5f),
+                    Triple(0.82f, 0.52f, 1.8f),
+                )
 
                 onDrawBehind {
-                    val dx = beamDriftState.value * driftAmplitude
+                    val drift = beamDriftState.value
+                    val dx = drift * driftAmplitude
                     translate(left = dx) {
                         drawCircle(
                             brush = leftBrush,
                             radius = leftRadius,
                             center = leftBase,
                         )
+                        drawPath(path = leftBeamPath, brush = leftBeamBrush)
                     }
                     translate(left = -dx) {
                         drawCircle(
                             brush = rightBrush,
                             radius = rightRadius,
                             center = rightBase,
+                        )
+                        drawPath(path = rightBeamPath, brush = rightBeamBrush)
+                    }
+                    moteCoords.forEachIndexed { i, (fx, fy, r) ->
+                        val sign = if (i % 2 == 0) 1f else -1f
+                        val mx = w * fx + drift * 12f * sign
+                        val my = h * fy + drift * 7f * (-sign)
+                        val moteTint = if (i % 3 == 0) animatedPrimary else animatedSecondary
+                        drawCircle(
+                            color = moteTint.copy(alpha = 0.16f + (drift * sign + 1f) * 0.06f),
+                            radius = r,
+                            center = Offset(mx, my),
                         )
                     }
                     drawCircle(
@@ -299,6 +364,39 @@ fun BroadcastCard(
         selectionProgress,
     )
 
+    val cardSpecularMod = Modifier.drawWithContent {
+        drawContent()
+        // Crisp 1px top-edge specular glass glint
+        val sheenAlpha = 0.16f + selectionProgress * 0.16f
+        drawLine(
+            brush = Brush.horizontalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    Color.White.copy(alpha = sheenAlpha),
+                    Color.Transparent,
+                )
+            ),
+            start = Offset(size.width * 0.10f, 1f),
+            end = Offset(size.width * 0.90f, 1f),
+            strokeWidth = 1.2f,
+            cap = StrokeCap.Round,
+        )
+        if (selectionProgress > 0.05f) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        effectiveAccent.copy(alpha = 0.12f * selectionProgress),
+                        Color.Transparent,
+                    ),
+                    center = Offset(size.width * 0.5f, 0f),
+                    radius = size.width * 0.65f,
+                ),
+                radius = size.width * 0.65f,
+                center = Offset(size.width * 0.5f, 0f),
+            )
+        }
+    }
+
     val interactiveMod = if (onClick != null) {
         val interactionSource = remember { MutableInteractionSource() }
         val isPressed by interactionSource.collectIsPressedAsState()
@@ -315,6 +413,7 @@ fun BroadcastCard(
             }
             .clip(shape)
             .background(Brush.verticalGradient(listOf(topFill, bottomFill)))
+            .then(cardSpecularMod)
             .border(
                 width = if (selected) 1.4.dp else 1.dp,
                 brush = Brush.verticalGradient(listOf(rimTopColor, rimBottomColor)),
@@ -330,6 +429,7 @@ fun BroadcastCard(
         Modifier
             .clip(shape)
             .background(Brush.verticalGradient(listOf(topFill, bottomFill)))
+            .then(cardSpecularMod)
             .border(
                 width = if (selected) 1.4.dp else 1.dp,
                 brush = Brush.verticalGradient(listOf(rimTopColor, rimBottomColor)),
@@ -410,16 +510,32 @@ fun StadiumSegmentedBar(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            pillAccent.copy(alpha = 0.28f),
+                            pillAccent.copy(alpha = 0.30f),
                             pillAccent.copy(alpha = 0.14f),
                         )
                     )
                 )
+                .drawWithContent {
+                    drawContent()
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.42f),
+                                Color.Transparent,
+                            )
+                        ),
+                        start = Offset(size.width * 0.12f, 1.2f),
+                        end = Offset(size.width * 0.88f, 1.2f),
+                        strokeWidth = 1.4f,
+                        cap = StrokeCap.Round,
+                    )
+                }
                 .border(
                     width = 1.dp,
                     brush = Brush.verticalGradient(
                         listOf(
-                            pillAccent.copy(alpha = 0.85f),
+                            pillAccent.copy(alpha = 0.88f),
                             pillAccent.copy(alpha = 0.35f),
                         )
                     ),
@@ -886,3 +1002,470 @@ fun VictoryConfettiOverlay(
         }
     }
 }
+
+/**
+ * Tactile spring-animated stadium choice chip with smooth color/rim interpolation
+ * and top-edge specular sheen. Replaces flat un-animated selection chips across menus.
+ */
+@Composable
+fun StadiumChoiceChip(
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    brightAccent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    height: Dp = 42.dp,
+    enabled: Boolean = true,
+) {
+    val cs = MaterialTheme.colorScheme
+    val stadium = LocalStadiumColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+
+    val pressScale = animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.94f else 1f,
+        animationSpec = StadiumMotion.SnappySpring,
+        label = "chip_press_$label",
+    )
+    val selectFrac by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = tween(durationMillis = 160, easing = StadiumMotion.CrispOut),
+        label = "chip_sel_$label",
+    )
+
+    val topFill = lerp(cs.surfaceContainer, accent.copy(alpha = 0.28f), selectFrac)
+    val bottomFill = lerp(cs.surfaceContainerLow, accent.copy(alpha = 0.12f), selectFrac)
+    val borderTop = lerp(cs.outlineVariant, accent.copy(alpha = 0.90f), selectFrac)
+    val borderBottom = lerp(stadium.rimBottom, accent.copy(alpha = 0.35f), selectFrac)
+    val contentTint = lerp(cs.onSurfaceVariant, brightAccent, selectFrac)
+    val shape = RoundedCornerShape(12.dp)
+
+    Box(
+        modifier = modifier
+            .height(height)
+            .graphicsLayer {
+                val s = pressScale.value
+                scaleX = s
+                scaleY = s
+            }
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(topFill, bottomFill)))
+            .drawWithContent {
+                drawContent()
+                if (selectFrac > 0.05f) {
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.34f * selectFrac),
+                                Color.Transparent,
+                            )
+                        ),
+                        start = Offset(size.width * 0.15f, 1f),
+                        end = Offset(size.width * 0.85f, 1f),
+                        strokeWidth = 1.2f,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            }
+            .border(
+                width = if (selected) 1.25.dp else 1.dp,
+                brush = Brush.verticalGradient(listOf(borderTop, borderBottom)),
+                shape = shape,
+            )
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = ripple(color = accent),
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = contentTint,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = contentTint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Tactile glass-rimmed secondary CTA button with metallic hairline border and spring press bounce.
+ */
+@Composable
+fun PremiumOutlineButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    accent: Color = LocalStadiumColors.current.sixGold,
+    brightAccent: Color = LocalStadiumColors.current.sixGoldBright,
+    height: Dp = 52.dp,
+    fontSize: TextUnit = 19.sp,
+    enabled: Boolean = true,
+) {
+    val stadium = LocalStadiumColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale = animateFloatAsState(
+        targetValue = if (isPressed && enabled) 0.965f else 1f,
+        animationSpec = StadiumMotion.SnappySpring,
+        label = "outline_btn_scale",
+    )
+    val shape = RoundedCornerShape(16.dp)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .graphicsLayer {
+                val s = pressScale.value
+                scaleX = s
+                scaleY = s
+            }
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        stadium.glassTop.copy(alpha = 0.85f),
+                        stadium.glassBottom.copy(alpha = 0.92f),
+                    )
+                )
+            )
+            .drawWithContent {
+                drawContent()
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.24f),
+                            Color.Transparent,
+                        )
+                    ),
+                    start = Offset(size.width * 0.14f, 1f),
+                    end = Offset(size.width * 0.86f, 1f),
+                    strokeWidth = 1.2f,
+                    cap = StrokeCap.Round,
+                )
+            }
+            .border(
+                width = 1.25.dp,
+                brush = Brush.verticalGradient(
+                    listOf(
+                        accent.copy(alpha = 0.78f),
+                        accent.copy(alpha = 0.28f),
+                    )
+                ),
+                shape = shape,
+            )
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = ripple(color = accent),
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = brightAccent,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            Text(
+                text = text,
+                fontFamily = StadiumDisplayFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = fontSize,
+                letterSpacing = 0.8.sp,
+                color = brightAccent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/**
+ * Tactile circular glass icon button with spring bounce, 48dp accessibility touch target,
+ * and optional active glow border.
+ */
+@Composable
+fun PremiumGlassIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    activeAccent: Color? = null,
+) {
+    val cs = MaterialTheme.colorScheme
+    val stadium = LocalStadiumColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale = animateFloatAsState(
+        targetValue = if (isPressed) 0.90f else 1f,
+        animationSpec = StadiumMotion.SnappySpring,
+        label = "glass_icon_scale",
+    )
+
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .size(44.dp)
+            .graphicsLayer {
+                val s = pressScale.value
+                scaleX = s
+                scaleY = s
+            }
+            .clip(CircleShape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        (activeAccent?.copy(alpha = 0.18f) ?: stadium.glassTop.copy(alpha = 0.76f)),
+                        cs.background.copy(alpha = 0.78f),
+                    )
+                )
+            )
+            .border(
+                width = 1.dp,
+                brush = Brush.verticalGradient(
+                    listOf(
+                        activeAccent?.copy(alpha = 0.72f) ?: stadium.rimTop,
+                        activeAccent?.copy(alpha = 0.22f) ?: stadium.rimBottom,
+                    )
+                ),
+                shape = CircleShape,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(color = activeAccent ?: cs.onSurface),
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = tint,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+/**
+ * Flagship GPU-accelerated orbital crest emblem with counter-rotating precision telemetry
+ * rings and breathing volumetric floodlight glow. Zero recompositions per frame.
+ */
+@Composable
+fun OrbitalCrestBadge(
+    icon: ImageVector,
+    accent: Color = LocalStadiumColors.current.sixGold,
+    brightAccent: Color = LocalStadiumColors.current.sixGoldBright,
+    deepAccent: Color = LocalStadiumColors.current.sixGoldDeep,
+    containerColor: Color = LocalStadiumColors.current.sixGoldContainer,
+    size: Dp = 104.dp,
+    modifier: Modifier = Modifier,
+) {
+    val cs = MaterialTheme.colorScheme
+    val infinite = rememberInfiniteTransition(label = "orbital_crest")
+    val orbitAngleState = infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 14000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "orbit_angle",
+    )
+    val pulseState = infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "orbit_pulse",
+    )
+
+    Box(
+        modifier = modifier.size(size),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val angle = orbitAngleState.value
+            val pulse = pulseState.value
+            val cx = this.size.width / 2f
+            val cy = this.size.height / 2f
+            val r = this.size.minDimension / 2f
+
+            // Breathing volumetric bloom
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        accent.copy(alpha = 0.30f + pulse * 0.14f),
+                        accent.copy(alpha = 0.08f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(cx, cy),
+                    radius = r * (0.92f + pulse * 0.10f),
+                ),
+                radius = r * (0.92f + pulse * 0.10f),
+                center = Offset(cx, cy),
+            )
+
+            // Outer rotating dashed telemetry ring
+            rotate(degrees = angle, pivot = Offset(cx, cy)) {
+                drawCircle(
+                    color = accent.copy(alpha = 0.42f),
+                    radius = r * 0.90f,
+                    center = Offset(cx, cy),
+                    style = Stroke(
+                        width = 1.4.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f), 0f),
+                        cap = StrokeCap.Round,
+                    ),
+                )
+                // Bright orbiting beacon dot
+                drawCircle(
+                    color = brightAccent,
+                    radius = 2.6.dp.toPx(),
+                    center = Offset(cx, cy - r * 0.90f),
+                )
+            }
+
+            // Inner counter-rotating arc accent
+            rotate(degrees = -angle * 1.4f, pivot = Offset(cx, cy)) {
+                val arcInset = r * 0.18f
+                val arcSpan = (r - arcInset) * 2f
+                drawArc(
+                    brush = Brush.sweepGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            brightAccent.copy(alpha = 0.70f),
+                            Color.Transparent,
+                        ),
+                        center = Offset(cx, cy),
+                    ),
+                    startAngle = 0f,
+                    sweepAngle = 150f,
+                    useCenter = false,
+                    topLeft = Offset(cx - r + arcInset, cy - r + arcInset),
+                    size = Size(arcSpan, arcSpan),
+                    style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round),
+                )
+            }
+        }
+
+        // Core precision metallic medallion
+        Box(
+            modifier = Modifier
+                .size(size * 0.70f)
+                .clip(CircleShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(containerColor, cs.background)
+                    )
+                )
+                .border(
+                    width = 2.dp,
+                    brush = Brush.verticalGradient(listOf(brightAccent, deepAccent)),
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = brightAccent,
+                modifier = Modifier.size(size * 0.36f),
+            )
+        }
+    }
+}
+
+/**
+ * Luminous broadcast telemetry progress bar with smooth spring interpolation
+ * and a glowing leading edge spark.
+ */
+@Composable
+fun BroadcastChaseBar(
+    progress: Float,
+    accent: Color,
+    brightAccent: Color,
+    modifier: Modifier = Modifier,
+    height: Dp = 8.dp,
+) {
+    val cs = MaterialTheme.colorScheme
+    val animatedProgress = animateFloatAsState(
+        targetValue = progress.coerceIn(0f, 1f),
+        animationSpec = spring(
+            dampingRatio = 0.76f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "broadcast_chase_progress",
+    )
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(999.dp)),
+    ) {
+        val w = size.width
+        val h = size.height
+        val cr = CornerRadius(h / 2f, h / 2f)
+        drawRoundRect(
+            color = cs.background.copy(alpha = 0.88f),
+            size = size,
+            cornerRadius = cr,
+        )
+        val fillW = (w * animatedProgress.value).coerceAtLeast(if (animatedProgress.value > 0f) h else 0f)
+        if (fillW > 0f) {
+            drawRoundRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(accent.copy(alpha = 0.75f), accent, brightAccent),
+                    startX = 0f,
+                    endX = fillW,
+                ),
+                size = Size(fillW, h),
+                cornerRadius = cr,
+            )
+            // Luminous leading tip spark
+            drawCircle(
+                color = Color.White.copy(alpha = 0.88f),
+                radius = h * 0.36f,
+                center = Offset((fillW - h * 0.45f).coerceAtLeast(h * 0.45f), h / 2f),
+            )
+        }
+    }
+}
+

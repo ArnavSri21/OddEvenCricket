@@ -52,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -439,6 +440,21 @@ fun PitchDuelArena(
                             style = androidx.compose.ui.graphics.drawscope.Stroke(width = (10f * fade).coerceAtLeast(1.5f)),
                         )
 
+                        // Broadcast top light bar flash on boundaries & wickets
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    highlightAccent.copy(alpha = fade * 0.9f),
+                                    Color.White.copy(alpha = fade * 0.95f),
+                                    highlightAccent.copy(alpha = fade * 0.9f),
+                                    Color.Transparent,
+                                ),
+                            ),
+                            topLeft = Offset(0f, 0f),
+                            size = Size(size.width, 4.5f),
+                        )
+
                         // Burst rays & sparks for SIX or FOUR
                         if (lastDelivery.isSix || lastDelivery.isFour) {
                             val rayCount = if (lastDelivery.isSix) 14 else 10
@@ -467,6 +483,95 @@ fun PitchDuelArena(
                         }
                     }
                 }
+
+                // Kinetic Cricket Ball Trajectory Arc on every delivery
+                if (lastDelivery != null && p < 0.98f) {
+                    val ballFade = (1f - ((p - 0.65f) / 0.35f).coerceIn(0f, 1f))
+                    val dir = if (deliverySeq % 2 == 0) 1f else -1f
+                    val ballColor = when {
+                        lastDelivery.isWicket -> stadium.wicketRedBright
+                        lastDelivery.isSix -> stadium.sixGoldBright
+                        lastDelivery.isFour -> stadium.fourMintBright
+                        else -> Color(0xFFE04848)
+                    }
+
+                    fun ballPosAt(t: Float): Offset {
+                        val clamped = t.coerceIn(0f, 1f)
+                        return when {
+                            lastDelivery.isSix -> {
+                                // High soaring parabolic boundary arc into the night stands
+                                val x = cx + dir * (size.width * 0.46f * clamped)
+                                val lift = size.height * 0.52f * kotlin.math.sin(clamped * kotlin.math.PI * 0.85).toFloat()
+                                val y = cy + size.height * 0.14f - lift - (size.height * 0.24f * clamped)
+                                Offset(x, y)
+                            }
+                            lastDelivery.isFour -> {
+                                // Fast turf-skimming rocket along the outfield
+                                val x = cx + dir * (size.width * 0.48f * clamped)
+                                val bounce = kotlin.math.abs(kotlin.math.sin(clamped * kotlin.math.PI * 2.0)).toFloat() * (size.height * 0.08f) * (1f - clamped * 0.5f)
+                                val y = cy + size.height * 0.16f - bounce
+                                Offset(x, y)
+                            }
+                            lastDelivery.isWicket -> {
+                                // Express yorker plunging into the base of the stumps
+                                val hitT = (clamped / 0.45f).coerceIn(0f, 1f)
+                                val startY = size.height * 0.88f
+                                val targetY = size.height * 0.50f
+                                Offset(cx + (1f - hitT) * dir * 24f, startY + (targetY - startY) * hitT)
+                            }
+                            else -> {
+                                // Crisp running single/two/three drive across mid-wicket
+                                val x = cx + dir * (size.width * 0.28f * clamped)
+                                val arc = kotlin.math.sin(clamped * kotlin.math.PI).toFloat() * (size.height * 0.14f)
+                                val y = cy + size.height * 0.14f - arc
+                                Offset(x, y)
+                            }
+                        }
+                    }
+
+                    val head = ballPosAt(p)
+                    val trailSteps = if (lastDelivery.isSix || lastDelivery.isFour) 6 else 4
+                    for (step in trailSteps downTo 1) {
+                        val trailT = (p - step * 0.042f).coerceAtLeast(0f)
+                        val pt = ballPosAt(trailT)
+                        val stepAlpha = ballFade * (1f - step.toFloat() / (trailSteps + 1)) * 0.55f
+                        drawCircle(
+                            color = ballColor.copy(alpha = stepAlpha),
+                            radius = (9f - step * 1.1f).coerceAtLeast(2.2f),
+                            center = pt,
+                        )
+                    }
+                    // Luminous ball halo + leather core + stitched seam
+                    drawCircle(
+                        color = ballColor.copy(alpha = ballFade * 0.35f),
+                        radius = if (lastDelivery.isSix) 16f else 13f,
+                        center = head,
+                    )
+                    drawCircle(
+                        color = ballColor.copy(alpha = ballFade),
+                        radius = 7.5f,
+                        center = head,
+                    )
+                    drawCircle(
+                        color = Color.White.copy(alpha = ballFade * 0.88f),
+                        radius = 3.0f,
+                        center = Offset(head.x - 1.8f, head.y - 1.8f),
+                    )
+                }
+
+                // Crisp top-edge glass bevel highlight
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.22f),
+                            Color.Transparent,
+                        )
+                    ),
+                    start = Offset(size.width * 0.1f, 1.5f),
+                    end = Offset(size.width * 0.9f, 1.5f),
+                    strokeWidth = 1.5f,
+                )
 
                 // Miniature Stumps + Animated Flying Bails on Wicket
                 val stumpsY = size.height * 0.34f
@@ -868,9 +973,30 @@ fun NumberPadGrid(
                         modifier = Modifier
                             .weight(1f)
                             .height(68.dp)
-                            .scale(pressScale)
+                            .graphicsLayer {
+                                scaleX = pressScale
+                                scaleY = pressScale
+                            }
                             .clip(padShape)
                             .background(Brush.verticalGradient(listOf(topColor, bottomColor)))
+                            .drawWithContent {
+                                drawContent()
+                                if (enabled) {
+                                    // Crisp machined glass top specular edge
+                                    drawLine(
+                                        brush = Brush.horizontalGradient(
+                                            colors = listOf(
+                                                Color.Transparent,
+                                                Color.White.copy(alpha = if (isSpecialBoundary) 0.42f else 0.22f),
+                                                Color.Transparent,
+                                            ),
+                                        ),
+                                        start = Offset(size.width * 0.14f, 1.2f),
+                                        end = Offset(size.width * 0.86f, 1.2f),
+                                        strokeWidth = 1.5f,
+                                    )
+                                }
+                            }
                             .border(
                                 width = if (isSpecialBoundary) 1.5.dp else 1.dp,
                                 brush = Brush.verticalGradient(listOf(borderTop, borderBottom)),

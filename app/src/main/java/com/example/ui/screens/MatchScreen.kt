@@ -61,9 +61,11 @@ import com.example.game.CricketUiState
 import com.example.online.ReactionType
 import com.example.ui.components.AnimatedScoreText
 import com.example.ui.components.BroadcastCard
+import com.example.ui.components.BroadcastChaseBar
 import com.example.ui.components.FloatingReactionsOverlay
 import com.example.ui.components.NumberPadGrid
 import com.example.ui.components.PitchDuelArena
+import com.example.ui.components.PremiumGlassIconButton
 import com.example.ui.components.ReactionBubbleEvent
 import com.example.ui.components.ReactionPickerBar
 import com.example.ui.components.RecentBallsTicker
@@ -288,22 +290,13 @@ private fun MatchTopBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Surface(
-            shape = CircleShape,
-            color = cs.surfaceContainer,
-            border = BorderStroke(1.dp, stadium.rimTop),
-        ) {
-            IconButton(
-                onClick = onRequestExit,
-                modifier = Modifier.testTag("match_exit_button"),
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.cd_exit_match),
-                    tint = cs.onSurface,
-                )
-            }
-        }
+        PremiumGlassIconButton(
+            icon = Icons.Rounded.Close,
+            contentDescription = stringResource(R.string.cd_exit_match),
+            tint = cs.onSurface,
+            onClick = onRequestExit,
+            modifier = Modifier.testTag("match_exit_button"),
+        )
 
         // Innings + Role Pill
         Row(
@@ -360,48 +353,28 @@ private fun MatchTopBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(
-                shape = CircleShape,
-                color = cs.surfaceContainer,
-                border = BorderStroke(
-                    1.dp,
-                    if (state.soundEnabled) stadium.sixGold.copy(alpha = 0.55f) else stadium.rimTop,
+            PremiumGlassIconButton(
+                icon = if (state.soundEnabled) {
+                    Icons.AutoMirrored.Rounded.VolumeUp
+                } else {
+                    Icons.AutoMirrored.Rounded.VolumeOff
+                },
+                contentDescription = stringResource(
+                    if (state.soundEnabled) R.string.cd_sound_on else R.string.cd_sound_off
                 ),
-            ) {
-                IconButton(
-                    onClick = onToggleSound,
-                    modifier = Modifier.testTag("match_sound_button"),
-                ) {
-                    Icon(
-                        imageVector = if (state.soundEnabled) {
-                            Icons.AutoMirrored.Rounded.VolumeUp
-                        } else {
-                            Icons.AutoMirrored.Rounded.VolumeOff
-                        },
-                        contentDescription = stringResource(
-                            if (state.soundEnabled) R.string.cd_sound_on else R.string.cd_sound_off
-                        ),
-                        tint = if (state.soundEnabled) stadium.sixGoldBright else cs.onSurfaceVariant.copy(alpha = 0.5f),
-                    )
-                }
-            }
+                tint = if (state.soundEnabled) stadium.sixGoldBright else cs.onSurfaceVariant.copy(alpha = 0.55f),
+                activeAccent = if (state.soundEnabled) stadium.sixGold else null,
+                onClick = onToggleSound,
+                modifier = Modifier.testTag("match_sound_button"),
+            )
 
-            Surface(
-                shape = CircleShape,
-                color = cs.surfaceContainer,
-                border = BorderStroke(1.dp, stadium.rimTop),
-            ) {
-                IconButton(
-                    onClick = onOpenRules,
-                    modifier = Modifier.testTag("match_rules_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
-                        contentDescription = stringResource(R.string.cd_rules),
-                        tint = cs.onSurface,
-                    )
-                }
-            }
+            PremiumGlassIconButton(
+                icon = Icons.AutoMirrored.Rounded.HelpOutline,
+                contentDescription = stringResource(R.string.cd_rules),
+                tint = cs.onSurface,
+                onClick = onOpenRules,
+                modifier = Modifier.testTag("match_rules_button"),
+            )
         }
     }
 }
@@ -529,15 +502,8 @@ private fun ScoreboardCard(
             val needed = state.runsNeeded
             if (target != null && needed != null) {
                 val targetProgress = (innings.runs.toFloat() / target.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
-                val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = targetProgress,
-                    animationSpec = androidx.compose.animation.core.spring(
-                        dampingRatio = 0.75f,
-                        stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
-                    ),
-                    label = "chase_progress",
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                val sideBright = if (state.isPlayerBatting) stadium.sixGoldBright else stadium.fourMintBright
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -558,14 +524,11 @@ private fun ScoreboardCard(
                             )
                         }
                     }
-                    LinearProgressIndicator(
-                        progress = { animatedProgress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(7.dp)
-                            .clip(RoundedCornerShape(999.dp)),
-                        color = sideAccent,
-                        trackColor = cs.background.copy(alpha = 0.85f),
+                    BroadcastChaseBar(
+                        progress = targetProgress,
+                        accent = sideAccent,
+                        brightAccent = sideBright,
+                        height = 8.dp,
                     )
                 }
             }

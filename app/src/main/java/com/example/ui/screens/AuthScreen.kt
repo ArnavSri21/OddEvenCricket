@@ -93,15 +93,16 @@ fun AuthScreen(
     val cs = MaterialTheme.colorScheme
     val stadium = LocalStadiumColors.current
 
-    val infinite = rememberInfiniteTransition(label = "auth_crest_pulse")
-    val crestPulse by infinite.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.06f,
+    val infinite = rememberInfiniteTransition(label = "auth_ken_burns")
+    // Read strictly inside graphicsLayer — zero per-frame recompositions
+    val backdropScaleState = infinite.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.08f,
         animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 12000, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
-        label = "crest_scale",
+        label = "auth_backdrop_zoom",
     )
 
     Box(
@@ -114,7 +115,13 @@ fun AuthScreen(
             painter = painterResource(id = R.drawable.img_stadium_hero),
             contentDescription = null,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val s = backdropScaleState.value
+                    scaleX = s
+                    scaleY = s
+                },
         )
         Box(
             modifier = Modifier
@@ -122,8 +129,8 @@ fun AuthScreen(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            cs.background.copy(alpha = 0.56f),
-                            cs.background.copy(alpha = 0.86f),
+                            cs.background.copy(alpha = 0.52f),
+                            cs.background.copy(alpha = 0.84f),
                             cs.background.copy(alpha = 0.98f),
                         )
                     )
@@ -140,66 +147,45 @@ fun AuthScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            // Pulsing Floodlit Crest Emblem
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(96.dp)
-                    .staggeredEntrance(0),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(94.dp)
-                        .graphicsLayer {
-                            scaleX = crestPulse
-                            scaleY = crestPulse
-                        }
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                listOf(stadium.sixGold.copy(alpha = 0.32f), Color.Transparent)
-                            )
-                        ),
-                )
-                Box(
-                    modifier = Modifier
-                        .size(76.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(stadium.sixGoldContainer, cs.background)
-                            )
-                        )
-                        .border(
-                            width = 2.dp,
-                            brush = Brush.verticalGradient(listOf(stadium.sixGoldBright, stadium.sixGoldDeep)),
-                            shape = CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SportsCricket,
-                        contentDescription = null,
-                        tint = stadium.sixGoldBright,
-                        modifier = Modifier.size(38.dp),
-                    )
-                }
-            }
+            // Precision Orbital Floodlit Crest Emblem
+            com.example.ui.components.OrbitalCrestBadge(
+                icon = Icons.Rounded.SportsCricket,
+                accent = stadium.sixGold,
+                brightAccent = stadium.sixGoldBright,
+                deepAccent = stadium.sixGoldDeep,
+                containerColor = stadium.sixGoldContainer,
+                size = 110.dp,
+                modifier = Modifier.staggeredEntrance(0),
+            )
 
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.staggeredEntrance(1),
             ) {
                 Text(
                     text = "ODD-EVEN CRICKET",
                     fontFamily = StadiumDisplayFont,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 46.sp,
-                    lineHeight = 46.sp,
-                    letterSpacing = 1.sp,
+                    fontSize = 48.sp,
+                    lineHeight = 48.sp,
+                    letterSpacing = 1.2.sp,
                     color = cs.onBackground,
                     textAlign = TextAlign.Center,
+                )
+                Box(
+                    modifier = Modifier
+                        .size(width = 76.dp, height = 2.5.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    stadium.sixGoldBright,
+                                    Color.Transparent,
+                                )
+                            )
+                        ),
                 )
                 Text(
                     text = "SOLO • ONLINE ROOMS • TEAM DRAFT • FRIENDS",
@@ -209,7 +195,7 @@ fun AuthScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             AnimatedVisibility(
                 visible = errorMessage != null,
