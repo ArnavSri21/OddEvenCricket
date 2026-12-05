@@ -16,13 +16,18 @@ on:
         options:
           - debug
           - release
+      allow_offline_solo:
+        description: 'Allow building an offline Solo-only APK if google-services.json is missing'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 jobs:
   build-apk:
-    name: Assemble APK
+    name: Assemble Full APK
     runs-on: ubuntu-latest
 
     steps:
@@ -74,17 +79,47 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Prepare environment & optional Firebase config
+      - name: Prepare environment & verify Firebase config for Full APK
         shell: bash
         env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          ALLOW_OFFLINE_SOLO: ${{ inputs.allow_offline_solo == true }}
         run: |
           touch .env.example
-          if [ ! -f app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
+
+          if [ ! -s app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            echo "Loaded app/google-services.json from GOOGLE_SERVICES_JSON secret."
+          elif [ ! -s app/google-services.json ] && [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\r\n ' | base64 --decode > app/google-services.json
+            echo "Loaded app/google-services.json from GOOGLE_SERVICES_JSON_BASE64 secret."
           fi
-          if [ ! -f app/google-services.json ]; then
-            echo "::warning::app/google-services.json not found. The APK will launch in Offline Solo Mode. Add the GOOGLE_SERVICES_JSON_BASE64 repository secret to enable Online Multiplayer and Google Sign-In."
+
+          if [ -s app/google-services.json ]; then
+            python3 - <<'PY'
+          import json, sys
+          with open("app/google-services.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+          project_id = data.get("project_info", {}).get("project_id", "")
+          clients = data.get("client", [])
+          packages = [
+              c.get("client_info", {}).get("android_client_info", {}).get("package_name", "")
+              for c in clients
+          ]
+          if not project_id or project_id == "remixed-project-id":
+              print("::error::app/google-services.json has a placeholder or missing project_id.", file=sys.stderr)
+              sys.exit(1)
+          if "com.aistudio.oddevencricket.mkrvtx" not in packages:
+              print(f"::error::app/google-services.json does not include package com.aistudio.oddevencricket.mkrvtx (found: {packages}).", file=sys.stderr)
+              sys.exit(1)
+          print(f"Verified Firebase config for Full APK (project_id={project_id}).")
+          PY
+          elif [ "$ALLOW_OFFLINE_SOLO" = "true" ]; then
+            echo "::warning::app/google-services.json not found. Building Offline Solo APK because allow_offline_solo=true."
+          else
+            echo "::error::Missing app/google-services.json! Without it, the APK can only run in Offline Solo Mode. Add a GitHub Actions secret named GOOGLE_SERVICES_JSON containing the full JSON from app/google-services.json (found in AI Studio's file explorer), then re-run this workflow."
+            exit 1
           fi
 
       - name: Prepare debug keystore
@@ -93,14 +128,17 @@ jobs:
         env:
           DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
+          USED_PROJECT_KEYSTORE=false
           if [ ! -f debug.keystore ] && [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
             printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > debug.keystore || rm -f debug.keystore
+            if [ -s debug.keystore ]; then USED_PROJECT_KEYSTORE=true; fi
           fi
           if [ ! -f debug.keystore ] && [ -s debug.keystore.base64 ]; then
             tr -d '\r\n ' < debug.keystore.base64 | base64 --decode > debug.keystore || rm -f debug.keystore
+            if [ -s debug.keystore ]; then USED_PROJECT_KEYSTORE=true; fi
           fi
           if [ ! -s debug.keystore ] || ! keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null 2>&1; then
-            echo "Generating fallback debug.keystore..."
+            echo "::warning::Project debug.keystore.base64 / DEBUG_KEYSTORE_BASE64 not found. Generating a fallback debug.keystore — Google Sign-In will fail unless this keystore's SHA-1 is registered in Firebase or you add DEBUG_KEYSTORE_BASE64 from debug.keystore.base64."
             rm -f debug.keystore
             keytool -genkeypair -v \
               -keystore debug.keystore \
@@ -111,6 +149,8 @@ jobs:
               -keysize 2048 \
               -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
+          else
+            echo "Using project debug keystore (matches Firebase OAuth SHA-1)."
           fi
 
       - name: Build Debug APK
@@ -127,7 +167,7 @@ jobs:
         if: ${{ inputs.build_type != 'release' }}
         uses: actions/upload-artifact@v4
         with:
-          name: odd-even-cricket-debug-apk
+          name: odd-even-cricket-full-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -162,7 +202,7 @@ jobs:
         if: ${{ inputs.build_type == 'release' }}
         uses: actions/upload-artifact@v4
         with:
-          name: odd-even-cricket-release-apk
+          name: odd-even-cricket-full-release-apk
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 30
